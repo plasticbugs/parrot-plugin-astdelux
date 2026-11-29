@@ -1,6 +1,6 @@
 # Asteroids Deluxe
 
-Atari's Asteroids Deluxe (1980) on the ColecoVision. It runs the arcade game's own program from your MAME set, with its sound, and draws its vector picture on the TV in cyan, like the arcade's screen.
+Atari's Asteroids Deluxe (1980) on the ColecoVision. It runs the arcade game's program from your MAME set, with its sound, and draws its vector picture on the TV in cyan, like the arcade's screen.
 
 ## Controls
 
@@ -36,7 +36,7 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 - TinyUSB, by Ha Thach and contributors, MIT: <https://github.com/hathach/tinyusb>
 - Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
 
-Asteroids Deluxe is Atari's. This plugin has none of its ROMs: you need your own.
+Asteroids Deluxe is a trademark of its owner. This plugin has none of its ROMs, so you need your own.
 
 ## License
 
