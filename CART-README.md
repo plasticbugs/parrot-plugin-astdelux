@@ -36,7 +36,7 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 - TinyUSB, by Ha Thach and contributors, MIT: <https://github.com/hathach/tinyusb>
 - Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
 
-Asteroids Deluxe is Atari's. This plugin has none of its ROMs: you need your own.
+Asteroids Deluxe is a trademark of its owner. This plugin isn't made or approved by them. It has none of the game's ROMs, so you need your own.
 
 ## License
 
