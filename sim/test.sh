@@ -123,20 +123,13 @@ if wanted astdelux-usb; then
     run astdelux-usb "$kit/src" --ms 4000 --script "2000:pad=south+l 2100:lstick=1500,-900 2200:rstick=-2048,2047 2400:pad=east+up 3800:snap=usb"
     expect 'usb: the port is a host' 'back to the menu'
 fi
-if wanted astdelux-card; then
-    # The save src/main.c writes as it comes: SAVE_FILE in SAVE_FOLDER, 512 bytes,
-    # SAVE_MAGIC then a run count at byte 8, and its exit function's last
-    # write on the way back. When your plugin saves something else, change
-    # save= and magic=, or check your own file in place of the last line.
-    save='/ASTDELUX/ASTDELUX.SAV' magic=ASTDELU1
-    run astdelux-nocard "$kit/src" --ms 1500
-    expect 'back to the menu'
-    tree "$out/card"     # (no /ASTDELUX: the plugin makes it)
-    for n in 1 2; do
-        run "astdelux-card-folder-$n" "$kit/src" --card "$out/card" --ms 2500
-        expect 'back to the menu' "on_exit's function"
-    done
-    save_check "$out/card$save" "$magic" 2
+if wanted astdelux-noroms; then
+    # the card as a folder, with an empty /ASTDELUX: the screen that says
+    # which ROM is missing, as test/run.sh's astdelux-noroms has it
+    rm -rf "$out/card-noroms"; mkdir -p "$out/card-noroms/ASTDELUX"
+    run astdelux-noroms-folder "$kit/src" --card "$out/card-noroms" --ms 2000
+    expect 'note "ASTDELUX 7 missing 036430-02.d1"' 'back to the menu'
+    same_as astdelux-noroms picture
 fi
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)

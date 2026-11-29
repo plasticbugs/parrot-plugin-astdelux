@@ -257,9 +257,18 @@ int main(void) {
             cvf_bus_counts(&unsel, &early, &unhdr);
             (void)early;
             static char note[48];
+            // (the menu shows 32 characters of the note. GCC sees that huge numbers would
+            // cut it short: they don't come here)
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+#endif
             snprintf(note, sizeof note, "ASTDELUX %lu/s %luL %lu.%lums s%lu h%lu", (unsigned long)(run.pictures - pics),
                      (unsigned long)arc_late(&late, cvf_frames(), cvf_waiting()), (unsigned long)(slowest / 1000),
                      (unsigned long)(slowest % 1000 / 100), (unsigned long)unsel, (unsigned long)unhdr);
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
             cvf_note(note);
             pics = run.pictures;
             slowest = 0;
