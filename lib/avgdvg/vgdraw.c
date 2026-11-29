@@ -49,7 +49,17 @@ void vgdraw_line(vgdraw_t *d, int x0, int y0, int x1, int y1, uint8_t col) {
     int n = dx > dy ? dx : dy, yin = y0 & 7;
     for (;; n--) {
         *pat |= (uint8_t)bit;
+        // (GCC's -O3 warns that this writes past pat: it does, into col, which
+        // follows it. The kit's vgdraw.c writes d->col[pat - d->pat]; this copy
+        // keeps 0.1.1's code, so the warning is off here for GCC alone.)
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
         pat[to_col] = col;
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
         if (!n) break;
         int e2 = 2 * err;
         if (e2 > -dy) {
