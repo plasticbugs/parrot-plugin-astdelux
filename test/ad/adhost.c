@@ -39,7 +39,7 @@ static void vblank(void);
 
 // ---- the picture ----------------------------------------------------------------------
 static int slot;                            // the last picture kept
-void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity); }
+void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity, ad_point_small_text()); }
 void ad_clear(void) { adcv_clear(); }
 void ad_picture(void) {
     slot ^= 1;
@@ -217,7 +217,8 @@ int main(int argc, char **argv) {
         printf("speed: %u frames (%.1f s of the game), %llu lists, in %.2f s on this Mac, %u pictures\n", ad_frames,
                ad_frames / 61.5234375, (unsigned long long)list, secs, adcv_stats.pictures);
     if (stats) {
-        printf("stats: %u pictures, most lines %u; points by brightness:", adcv_stats.pictures, adcv_stats.most_lines);
+        printf("stats: %u pictures, most lines %u, %u EAROM writes, %u watchdog resets; points by brightness:", adcv_stats.pictures,
+               adcv_stats.most_lines, ad_earom_writes, ad_resets);
         for (int z = 0; z < 16; z++) printf(" %u", adcv_stats.points_z[z]);
         printf("\n");
     }

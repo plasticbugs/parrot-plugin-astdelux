@@ -44,7 +44,7 @@
 #define AD_VBLANK() ((void)0)
 #endif
 #ifndef AD_GAIN
-#define AD_GAIN 1.9f                    // MAME's mix to int16: -23.2 dBFS rms in play through the real kernel (tools/loudness.sh)
+#define AD_GAIN 1.9f                    // MAME's mix to int16: -23.3 dBFS rms in play through the real kernel (tools/loudness.sh)
 #endif
 
 // ---- the board ------------------------------------------------------------------------------
@@ -176,11 +176,16 @@ static void cart_disc_to_now(void) {        // the discrete graph's part, throug
         }
     }
 }
-// the samples both parts have, as int16, into the ring, through a 15 Hz
-// high-pass: the amplifier's coupling capacitor, which MAME leaves out.
+// the samples both parts have, as int16, into the ring, through a 5 Hz
+// high-pass: an amplifier's coupling capacitor, which MAME leaves out.
 // The game's explosions and thrust go one way from silence, so without it
-// they use half the DAC (lib/ay8910's aycart does the same at 15 Hz).
-#define HP_K (1.0f / (1.0f + 6.2831853f * 15.0f * AD_PCM_PERIOD_T / (AD_PCM_N * (float)AD_CONSOLE_HZ)))
+// they use half the DAC and clip. (lib/ay8910's aycart has one at 15 Hz;
+// at 5 Hz the samples stay closer to MAME's: correlation 0.987 against
+// 0.970 over test/ad/adcompare.sh's 3000 frames, 0.09% at the int16 ends.)
+#ifndef AD_HP_HZ
+#define AD_HP_HZ 5.0f                   // (0: none, for a test)
+#endif
+#define HP_K (1.0f / (1.0f + 6.2831853f * AD_HP_HZ * AD_PCM_PERIOD_T / (AD_PCM_N * (float)AD_CONSOLE_HZ)))
 static float hp_x, hp_y;
 static void cart_pcm_flush(void) {
     const uint64_t ready = pk_bin < dc_bin ? pk_bin : dc_bin;
@@ -237,13 +242,33 @@ static void pokey_out(pokey_t *p, uint32_t raw) {
 }
 
 // ---- the DVG ------------------------------------------------------------------------
-static uint8_t vec_rd(avgdvg_t *v, uint32_t a) { (void)v; return bus_rd((uint16_t)a); }
+// Each point's place in the DVG's program, for the picture (ad_point_from):
+// at each of the DVG's reads, the points its last instruction added get its
+// state then, the subroutine depth and the global scale. Points go out in
+// the order they came, two calls each (vg_flush), at the next go.
+uint8_t ad_point_from;
+uint16_t ad_point_sub;
+static uint8_t point_from[AVGDVG_MAXVECT];
+static uint16_t point_sub[AVGDVG_MAXVECT];
+static int from_n, point_calls;
+static uint8_t vec_rd(avgdvg_t *v, uint32_t a) {
+    if (v->nvect < from_n) from_n = 0;
+    const uint8_t f = (uint8_t)(v->sp << 4 | (v->scale & 15));
+    while (from_n < v->nvect) {
+        point_from[from_n] = f;
+        point_sub[from_n++] = v->pc;
+    }
+    return bus_rd((uint16_t)a);
+}
 static void vg_timer(avgdvg_t *v, int which, int64_t delay, int param) {
     (void)v;
     sched_timer_adjust(which ? t_vghalt : t_vgrun, delay, param, SCHED_NEVER);
 }
 static void vg_point(avgdvg_t *v, int x, int y, uint32_t color, int intensity) {
     (void)v;
+    const int k = point_calls++ >> 1;
+    ad_point_from = k < AVGDVG_MAXVECT ? point_from[k] : 0;
+    ad_point_sub = k < AVGDVG_MAXVECT ? point_sub[k] : 0;
     ad_point(x, y, color, intensity);
 }
 static void vg_clear(avgdvg_t *v) {
@@ -316,6 +341,7 @@ static void bus_wr(uint16_t a, uint8_t v) {
     switch (a) {
     case 0x3000:                                // the DVG's go: the last run's points, then the next run
         AD_TAP("dvg", a, v);
+        point_calls = 0;
         avgdvg_go(&vg);
         ad_picture();
         return;
@@ -430,9 +456,16 @@ void ad_power_on(void) {
 
 // Run to t of the console's cycles from power on (between timeslices: the
 // board is the same wherever the runs stop), then bring the samples up to
-// then. The watchdog resets the board, as MAME's does.
+// then. The watchdog resets the board, as MAME's does. (t as a time once,
+// as lib/sched's sched_run_to does it, not sched_ticks at each timeslice:
+// its 64-bit divisions are slow on the cart)
 void ad_run_to(uint64_t t) {
-    while (sched_ticks(sched_base(), AD_CONSOLE_HZ) < t) {
+    const uint64_t q = (uint64_t)SCHED_SEC / AD_CONSOLE_HZ, r = (uint64_t)SCHED_SEC % AD_CONSOLE_HZ;
+    const uint64_t sec = t / AD_CONSOLE_HZ, rem = t % AD_CONSOLE_HZ;
+    const sched_time_t thr = (sched_time_t)(rem * q + (rem * r + AD_CONSOLE_HZ - 1) / AD_CONSOLE_HZ);
+    for (;;) {
+        const int64_t ds = (int64_t)sec - (int64_t)sched_epoch();
+        if (ds < 0 || (ds <= 8 && sched_base() >= ds * SCHED_SEC + thr)) break;
         sched_timeslice();
         if (watchdog_fired) {
             watchdog_fired = 0;

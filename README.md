@@ -20,7 +20,13 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 
 - MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). Put it in `/ASTDELUX` on the card, as it is. The ROM files can also go in `/ASTDELUX` unzipped. If any are missing, the plugin says which.
 - The high scores are kept in `/ASTDELUX/EAROM`. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two.
-- The DIP switches are MAME's defaults: English, 2 to 4 ships, 1 coin 1 credit, easy, a bonus ship at 10000.
+- The DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
+
+## Next to the arcade
+
+- The picture is 240 by 181 pixels in one colour, so the lines are stepped, and the dim and bright lines look the same.
+- The small text (the high score at the top, BONUS AT and the copyright) is drawn twice its size, so it can be read on a TV.
+- The shots are 2 by 2 pixels.
 
 ## Credits
 

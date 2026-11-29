@@ -25,13 +25,15 @@ typedef struct {
     uint32_t lines;                     // lines in the last one
     uint32_t dots;                      // of them, dots (the shots)
     uint32_t most_lines;
+    uint32_t text_lines;                // small text's lines drawn bigger, since the start
     uint32_t points_z[16];              // the points drawn at each brightness (a test's count)
 } adcv_stats_t;
 extern adcv_stats_t adcv_stats;
 
 void adcv_init(void);
-// a point from the DVG (ad_point)
-void adcv_point(int x, int y, uint32_t rgb, int intensity);
+// a point from the DVG (ad_point), and whether it is the small text's
+// (ad_point_small_text)
+void adcv_point(int x, int y, uint32_t rgb, int intensity, bool small_text);
 // a new picture (ad_clear)
 void adcv_clear(void);
 // the picture as MAME's screen shows it now (ad_picture): keep it in slot 0 or 1

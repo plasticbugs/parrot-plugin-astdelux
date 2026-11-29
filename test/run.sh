@@ -218,16 +218,19 @@ ad_card() (
     "$kit/tools/mkcard.sh" "$tree" "$out/card-$1.cdr" fat32 mbr >/dev/null
     rm -rf "$tree"
 )
-# ad_earom NAME: the EAROM file the plugin keeps, as the Mac sees it
+# ad_earom NAME [scores]: the EAROM file the plugin keeps, as the Mac sees
+# it: 64 bytes, and with scores, not all zeros (MAME's start)
 ad_earom() (
     fsck_card "$1" "MS-DOS FAT32" quiet || exit 1
     mnt=$out/mnt-$1
     mkdir -p "$mnt"
     hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mnt" "$out/card-$1.cdr"
     size=$(wc -c < "$mnt/ASTDELUX/EAROM" 2>/dev/null | tr -d ' ')
+    set=$(python3 -I -c 'import sys; print(sum(b != 0 for b in open(sys.argv[1], "rb").read()))' "$mnt/ASTDELUX/EAROM" 2>/dev/null)
     detach "$mnt"
-    if [ "$size" = 64 ]; then echo "  macOS: fsck clean, /ASTDELUX/EAROM is 64 bytes"
-    else echo "  FAIL: /ASTDELUX/EAROM on the Mac: ${size:-not there}"; exit 1; fi
+    if [ "$size" != 64 ]; then echo "  FAIL: /ASTDELUX/EAROM on the Mac: ${size:-not there}"; exit 1; fi
+    if [ -n "$2" ] && [ "${set:-0}" = 0 ]; then echo "  FAIL: /ASTDELUX/EAROM is all zeros: no scores kept"; exit 1; fi
+    echo "  macOS: fsck clean, /ASTDELUX/EAROM is 64 bytes, $set of them set"
 )
 if wanted astdelux-nocard; then
     # set -f: the --src pattern goes to build.sh as it is
@@ -270,6 +273,29 @@ if wanted astdelux-usb; then
             run astdelux-usb "$kit/src" $ad 'usb: the port is a host' 'note "ASTDELUX [0-9]+/s 0L' 'back to the menu'
         set +f
         rm -f "$out/card-usb.cdr"
+    fi
+fi
+if wanted astdelux-earom; then
+    if [ -z "$AD_ZIP" ]; then echo "astdelux-earom: (skipped: AD_ZIP is MAME's astdelux.zip)"
+    else
+        # the MAME compare's play (test/ad/script.txt), for nearly three
+        # minutes: the game ends and writes its high scores to the EAROM,
+        # which the plugin keeps on the card a second after the last write.
+        # No MAME step: tools/mame-replay.sh plays 120 s of the console here.
+        ad_card earom "$AD_ZIP"
+        mame_was=$have_mame; have_mame=0
+        set -f
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-earom.cdr PC_END=170000 PC_SCRIPT="$(python3 -I "$kit/test/ad/script2pc.py" "$kit/test/ad/script.txt")" \
+            run astdelux-earom "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L' 'back to the menu'
+        have_mame=$mame_was
+        ad_earom earom scores || status=1
+        # and again with those scores: read back, and kept as they are
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-earom.cdr PC_END=6000 run astdelux-earom-2 "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L' 'back to the menu'
+        set +f
+        ad_earom earom scores || status=1
+        rm -f "$out/card-earom.cdr"
     fi
 fi
 # ---- the examples ----

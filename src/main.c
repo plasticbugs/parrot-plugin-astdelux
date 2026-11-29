@@ -192,7 +192,7 @@ static void controls(void) {
 }
 
 // ---- the board's picture -------------------------------------------------------------
-void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity); }
+void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity, ad_point_small_text()); }
 void ad_clear(void) { adcv_clear(); }
 void ad_picture(void) { adcv_keep(arc_run_vblank(&run, ad_now())); }
 

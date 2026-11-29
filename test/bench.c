@@ -34,7 +34,7 @@ static arc_run_t run;
 static uint8_t list[0x4000];
 static uint32_t lists, bytes_max;
 
-void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity); }
+void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity, ad_point_small_text()); }
 void ad_clear(void) { adcv_clear(); }
 void ad_picture(void) { adcv_keep(arc_run_vblank(&run, ad_now())); }
 

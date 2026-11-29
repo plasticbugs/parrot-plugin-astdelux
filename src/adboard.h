@@ -61,5 +61,16 @@ int ad_samples_ready(void);
 
 // the plugin's (or the test's)
 void ad_point(int x, int y, uint32_t color, int intensity);
+// in ad_point: where in the DVG's program the point came from, its
+// subroutine depth (high nibble: 0 the main list, 1 or more a character's
+// or a shape's subroutine) and the global scale then (low nibble)
+extern uint8_t ad_point_from;
+extern uint16_t ad_point_sub;           // and the DVG's address then (a word's)
+// whether the point is the small text's: drawn by the character
+// subroutines (the DVG's words $09C0-$0B7F) at the global scale 0, as the
+// copyright, BONUS AT and the high score at the top are
+static inline bool ad_point_small_text(void) {
+    return (ad_point_from >> 4) != 0 && (ad_point_from & 15) == 0 && ad_point_sub >= 0x09c0 && ad_point_sub < 0x0b80;
+}
 void ad_clear(void);
 void ad_picture(void);
