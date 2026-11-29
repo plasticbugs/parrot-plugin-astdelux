@@ -1,1 +1,1 @@
-The first release: Asteroids Deluxe (rev 3) from your MAME set, with its sound, and its high scores kept on the card. It runs at 200 MHz.
+Stray lines and blocks in the picture now go away by themselves. The cart sends the screen's settings, names and picture again a little at a time, so anything the console read wrong is put right within a few seconds.

@@ -29,6 +29,7 @@ uint8_t bench_data[16384];              // the zip (--load bench_data=astdelux.z
 static arc_rom_t roms[] = AD_ROMS_INIT;
 static uint8_t buf[8192];
 static arc_screen_t screen;
+static arc_heal_t heal;
 static arc_dac_t dac;
 static arc_run_t run;
 static uint8_t list[0x4000];
@@ -60,12 +61,13 @@ static void controls(uint32_t f) {
 static void bench_list(void) {
     controls(lists++);
     ad_run_to(arc_run_next(&run));
-    const int k = arc_run_picture(&run, screen.dirty);
+    const int k = arc_run_picture(&run, arc_heal_busy(&heal, &screen));
     if (k >= 0) adcv_show(k, &screen);
     int16_t s[ARC_PCM_N];
     int n = ad_samples(s, ARC_PCM_N);
     for (; n < ARC_PCM_N; n++) s[n] = n ? s[n - 1] : 0;
-    const size_t len = arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N));
+    arc_heal_tables(&heal, &screen, 32);
+    const size_t len = arc_heal_list(&heal, &screen, list, arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N)));
     if (len > bytes_max) bytes_max = (uint32_t)len;
 }
 
@@ -117,6 +119,7 @@ int main(void) {
     arc_screen_init(&screen);
     arc_dac_init(&dac);
     adcv_init();
+    arc_heal_init(&heal);
     ad_power_on();
     arc_run_start(&run, 0, ARC_CYCLES_Q16(AD_CONSOLE_HZ), 2600, 4);
     for (;;) {

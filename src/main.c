@@ -44,6 +44,7 @@ _Static_assert(AD_PCM_N == ARC_PCM_N && AD_PCM_PERIOD_T == ARC_PCM_PERIOD_T && A
                "the board's samples are lib/arcade's");
 
 static arc_screen_t screen;
+static arc_heal_t heal;                 // the lists put right what the console misread (lib/arcade)
 static arc_dac_t dac;
 static arc_run_t run;
 static arc_coin_t coin;
@@ -229,6 +230,7 @@ int main(void) {
 
     // the game
     adcv_init();
+    arc_heal_init(&heal);
     ad_power_on();
     arc_run_start(&run, 0, ARC_CYCLES_Q16(AD_CONSOLE_HZ), LEAD, 4);
     arc_late_start(&late, cvf_frames(), cvf_waiting());
@@ -238,11 +240,14 @@ int main(void) {
         const uint32_t t0 = time_us_32();
         controls();
         ad_run_to(arc_run_next(&run));
-        const int k = arc_run_picture(&run, screen.dirty);
+        const int k = arc_run_picture(&run, arc_heal_busy(&heal, &screen));
         if (k >= 0) adcv_show(k, &screen);
         int n = ad_samples(s, ARC_PCM_N);
         for (; n < ARC_PCM_N; n++) s[n] = n ? s[n - 1] : 0;     // (never: the board runs LEAD ahead)
-        const size_t len = arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N));
+        // a byte the console misread is put right: 32 table places sent
+        // again, and a register and names in each list (as Dig Dug)
+        arc_heal_tables(&heal, &screen, 32);
+        const size_t len = arc_heal_list(&heal, &screen, list, arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N)));
         earom_step();
         const uint32_t took = time_us_32() - t0;
         if (took > slowest) slowest = took;
