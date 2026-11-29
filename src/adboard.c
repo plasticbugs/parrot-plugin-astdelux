@@ -242,21 +242,20 @@ static void pokey_out(pokey_t *p, uint32_t raw) {
 }
 
 // ---- the DVG ------------------------------------------------------------------------
-// Each point's place in the DVG's program, for the picture (ad_point_from):
-// at each of the DVG's reads, the points its last instruction added get its
-// state then, the subroutine depth and the global scale. Points go out in
-// the order they came, two calls each (vg_flush), at the next go.
-uint8_t ad_point_from;
-uint16_t ad_point_sub;
-static uint8_t point_from[AVGDVG_MAXVECT];
-static uint16_t point_sub[AVGDVG_MAXVECT];
+// Which of the DVG's points are the small text's, for the picture
+// (ad_point_small): at each of the DVG's reads, the points its last
+// instruction added are, if it was inside a subroutine (sp) of the
+// character table's (words $09C0-$0B7F) at the global scale 0. Points go
+// out in the order they came, two calls each (vg_flush), at the next go.
+bool ad_point_small;
+static uint8_t point_small[AVGDVG_MAXVECT];
 static int from_n, point_calls;
 static uint8_t vec_rd(avgdvg_t *v, uint32_t a) {
-    if (v->nvect < from_n) from_n = 0;
-    const uint8_t f = (uint8_t)(v->sp << 4 | (v->scale & 15));
-    while (from_n < v->nvect) {
-        point_from[from_n] = f;
-        point_sub[from_n++] = v->pc;
+    const int n = v->nvect;
+    if (n != from_n) {
+        if (n < from_n) from_n = 0;
+        const uint8_t small = v->sp && !(v->scale & 15) && v->pc >= 0x09c0 && v->pc < 0x0b80;
+        while (from_n < n) point_small[from_n++] = small;
     }
     return bus_rd((uint16_t)a);
 }
@@ -267,8 +266,7 @@ static void vg_timer(avgdvg_t *v, int which, int64_t delay, int param) {
 static void vg_point(avgdvg_t *v, int x, int y, uint32_t color, int intensity) {
     (void)v;
     const int k = point_calls++ >> 1;
-    ad_point_from = k < AVGDVG_MAXVECT ? point_from[k] : 0;
-    ad_point_sub = k < AVGDVG_MAXVECT ? point_sub[k] : 0;
+    ad_point_small = k < AVGDVG_MAXVECT && point_small[k];
     ad_point(x, y, color, intensity);
 }
 static void vg_clear(avgdvg_t *v) {

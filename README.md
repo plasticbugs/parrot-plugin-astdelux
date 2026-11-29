@@ -56,8 +56,9 @@ The plugin runs at 200 MHz (`CLOCK 200`).
 ## Testing
 
 - `test/run.sh astdelux-nocard astdelux-noroms` runs it on the kit's model of the console, and in MAME with the real kernel if MAME has the ColecoVision BIOS.
-- `AD_ZIP=PATH/astdelux.zip test/run.sh astdelux astdelux-usb` plays the game on the model too, from a card image with the zip on it. The image is deleted after.
+- `AD_ZIP=PATH/astdelux.zip test/run.sh astdelux astdelux-usb astdelux-earom` plays the game on the model too, from a card image with the zip on it, and checks that the high scores are kept on the card and read back. The image is deleted after.
 - `test/ad/adcompare.sh PATH/astdelux.zip 3000` checks the board against MAME 0.288's astdelux, headless: every instruction, the RAM, the writes to the sound chips and the vector generator with their times, the sound and the pictures.
+- `tools/loudness.sh src 30 "$(cat test/ad/loud.script)"`, with the `--src` and `--define` options in `test/run.sh`'s `ad=` and `PC_CARD` set to a card image with the zip, measures how loud it is next to a cartridge.
 - `test/bench.c` is the work of each list for `tools/armcount`, to count it on a model of the cart's processor:
 
 ```sh
