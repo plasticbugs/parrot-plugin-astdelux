@@ -34,6 +34,7 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 - The 6502 (Olivier Galibert), POKEY (Brad Oliver, Eric Smith, Juergen Buchmueller), vector generator (Mathis Rosenhauer), discrete sound (K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo) and scheduler (Aaron Giles), from MAME 0.288, BSD 3-Clause: <https://github.com/mamedev/mame>
 - Parrot Cart plugin template and SDK, by the Parrot Cart contributors, MIT: <https://github.com/plasticbugs/parrot-plugin-template>
 - TinyUSB, by Ha Thach and contributors, MIT: <https://github.com/hathach/tinyusb>
+- OGX-Mini's Xbox pad drivers, by wiredOpposite, OpenStickCommunity, Jason Skuby and Ryan Wendland, MIT: <https://github.com/wiredopposite/OGX-Mini>
 - Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
 
 Asteroids Deluxe is a trademark of its owner. This plugin isn't made or approved by them. It has none of the game's ROMs, so you need your own.
