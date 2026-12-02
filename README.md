@@ -10,6 +10,7 @@ Atari's Asteroids Deluxe (1980) on the ColecoVision. It runs the arcade game's p
 - Stick down, or 0 on the keypad: shield
 - \* or #: coin
 - 1 or 2: start a game for one or two players
+- 3 (or a USB pad's Home button): the game's settings, its DIP switches. The stick picks one and changes it, fire or 3 goes back, and 0 puts back the factory's settings. A change takes as the game runs, with no restart: the language at once, the lives and the bonus from the next game.
 - RESET, or both fire buttons and \* held for 2 seconds: back to the cart's menu
 
 Two players take turns, as on the arcade machine.
@@ -20,7 +21,7 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 
 - MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). It can go anywhere on the card, as `astdelux.zip` or as its loose files. The cart looks for `/ARCADE/astdelux.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. If any are missing, the plugin says which. Cart firmware older than 1.11 looks only in `/ARCADE` and `/ASTDELUX`.
 - The high scores are kept in `astdelux.nv` next to the set. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two. Older versions kept them in `/ASTDELUX/EAROM`. To keep those scores, copy that file next to the set as `astdelux.nv`.
-- The DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
+- The settings are kept in `astdelux.dip` next to the set, made the first time you change one. Until then the DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
 
 ## Next to the arcade
 
@@ -59,7 +60,8 @@ The plugin runs at 200 MHz (`CLOCK 200`).
 - `test/run.sh astdelux-nocard astdelux-noroms` runs it on the kit's model of the console, and in MAME with the real kernel if MAME has the ColecoVision BIOS.
 - `AD_ZIP=PATH/astdelux.zip test/run.sh astdelux astdelux-usb astdelux-earom` plays the game on the model too, from a card image with the zip on it, and checks that the high scores are kept on the card and read back. The image is deleted after.
 - `ASTDELUX_ZIP=PATH/astdelux.zip test/run.sh astdelux-need astdelux-wrong` reads the set where the menu found it, in a folder of its own, with the high scores made next to it, and gives the plugin a zip that isn't Asteroids Deluxe's set. `astdelux-wrong` needs no ROMs.
-- `test/ad/adcompare.sh PATH/astdelux.zip 3000` checks the board against MAME 0.288's astdelux, headless: every instruction, the RAM, the writes to the sound chips and the vector generator with their times, the sound and the pictures.
+- `AD_ZIP=PATH/astdelux.zip test/run.sh astdelux-dips` tries the settings page on the console's model: Lives 5-7 set and kept in `astdelux.dip`, 5 ships in the next game, the same card again with the page left shut, a card whose page was never opened, and the file as cart firmware 1.14 makes it, changed to German.
+- `test/ad/adcompare.sh PATH/astdelux.zip 3000` checks the board against MAME 0.288's astdelux, headless: every instruction, the RAM, the writes to the sound chips and the vector generator with their times, the sound and the pictures. With `AD_DSW="6d fe"` it does the same with the DIP switches set (German, lives 5-7, hard, a bonus at 12000, 1 coin 2 credits), MAME given them through a cfg file. The board is MAME's there too, every instruction and write, but the sound falls under the 0.97 line (0.75): with more ships the game lasts the whole run, and MAME's recording clips its loud parts (5% of its samples). Lives 5-7 alone (`AD_DSW="0c fd"`) gives 0.94.
 - `tools/loudness.sh src 30 "$(cat test/ad/loud.script)"`, with the `--src` and `--define` options in `test/run.sh`'s `ad=` and `PC_CARD` set to a card image with the zip, measures how loud it is next to a cartridge.
 - `test/bench.c` is the work of each list for `tools/armcount`, to count it on a model of the cart's processor:
 

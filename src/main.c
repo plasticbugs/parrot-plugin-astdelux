@@ -13,6 +13,12 @@
 // bitmap, the bytes that changed between the samples. The EAROM (high
 // scores) is kept on the card as MAME keeps it, astdelux.nv next to the set.
 //
+// Keypad 3 (or a USB pad's Home) opens the settings page: the board's DIP
+// switches by MAME's names (lib/dips, src/astdelux_dips.h), kept in
+// astdelux.dip next to the set. The game reads them as it runs (the
+// language at once, the lives and the bonus at each game's start), so a
+// change goes into the board's switches and the game carries on.
+//
 // The note: "ASTDELUX 54/s 0L 9.1ms s0 h1": pictures sent a second, lists
 // the console ran again since the start, the slowest list in the last
 // second, and the addresses the bus loop refused (cvf_bus_counts).
@@ -38,6 +44,9 @@
 #include "adboard.h"
 #include "adcv.h"
 #include "adroms.h"
+#include "astdelux_dips.h"
+#include "dips/dipsarc.h"
+#include "dips/dipscard.h"
 
 #define HOME "/ASTDELUX"
 #define LEAD 2600                       // the samples' distance behind the board, in the console's cycles
@@ -54,6 +63,8 @@ static arc_late_t late;
 static uint8_t list[CVF_LIST_MAX];
 static fs_t fs;
 static uint8_t scratch[8192];           // the zip's pieces (arcroms.h), then a sector
+static dips_t dips;                     // the settings page and the board's switches
+static int shown = -1;                  // the slot of the last picture the screen was given
 
 // ---- the ROMs: MAME's astdelux (rev 3), by size and CRC-32 --------------------------
 static arc_rom_t roms[] = AD_ROMS_INIT;
@@ -171,7 +182,10 @@ static void earom_step(void) {
 }
 
 // ---- the controls (references/porting.md, "Arcade games") -------------------------------
-static void controls(void) {
+// Returns the settings page's keys (lib/dips): keypad 3 or a pad's Home
+// opens and closes it, 0 is the factory's settings (and the shield in the
+// game), the stick picks and changes, a fire button goes back.
+static unsigned controls(void) {
     uint8_t joy, fire, lines;
     cvf_input(&joy, &fire, &lines);                     // low = pressed
     const int key = cvin_decode_key(lines);
@@ -201,7 +215,40 @@ static void controls(void) {
     if (right && !left) in1 |= AD_IN1_RIGHT;
     ad_in0 = in0;
     ad_in1 = in1;
+    const bool up = !(joy & 1) || (dirs & GP_UP), down = !(joy & 4) || (dirs & GP_DOWN);
+    const bool fire_any = (fire & 3) != 3 || (buttons & (GP_SOUTH | GP_EAST | GP_WEST | GP_NORTH));
+    return dips_keys(up, down, left, right, fire_any, key, -1, buttons & GP_HOME);
 }
+
+// ---- the settings page (lib/dips's dips_frame()) -----------------------------------------
+// The board stops while it's up (its time is counted in lists); the lists
+// are plain ones, the page and silence.
+static void page_open(void *ctx) {
+    (void)ctx;
+    dips_arc_open(&screen);
+}
+
+static void page_list(void *ctx) {
+    (void)ctx;
+    uint8_t psg[10];
+    send(dips_arc_list(&dips, &screen, list, psg, arc_dac_silence(&dac, psg)));
+}
+
+// the page closed: the switches into the board, which reads them as it
+// runs (DIPS_LIVE: astdelux.dip is written already), and either way the
+// last picture whole over the page, the board carrying on
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        if (!dips.saved) cvf_note("ASTDELUX: settings not saved");
+        ad_dsw1 = dips_port(&dips, 0, ad_dsw1);
+        ad_dsw2 = dips_port(&dips, 1, ad_dsw2);
+    }
+    if (shown >= 0) adcv_show(shown, &screen);
+    arc_late_start(&late, cvf_frames(), cvf_waiting());
+}
+
+static const dips_calls_t page_calls = {page_open, page_list, page_back};
 
 // ---- the board's picture -------------------------------------------------------------
 void ad_point(int x, int y, uint32_t color, int intensity) { adcv_point(x, y, color, intensity, ad_point_small_text()); }
@@ -241,6 +288,13 @@ int main(void) {
         }
         stop(l1, "PUT MAME'S ASTDELUX.ZIP", "IN /ARCADE ON THE CARD", l4, note);
     }
+    // the switches: MAME's, or astdelux.dip's next to the set
+    const char *folder = set_folder();
+    dips_init(&dips, &astdelux_dips);
+    if (dips_load(&dips, &fs, folder, scratch)) {
+        ad_dsw1 = dips_port(&dips, 0, ad_dsw1);
+        ad_dsw2 = dips_port(&dips, 1, ad_dsw2);
+    }
     earom_start();
     cvf_on_exit(earom_save);
     tick();
@@ -255,20 +309,22 @@ int main(void) {
     int16_t s[ARC_PCM_N];
     for (;;) {
         const uint32_t t0 = time_us_32();
-        controls();
-        ad_run_to(arc_run_next(&run));
-        const int k = arc_run_picture(&run, arc_heal_busy(&heal, &screen));
-        if (k >= 0) adcv_show(k, &screen);
-        int n = ad_samples(s, ARC_PCM_N);
-        for (; n < ARC_PCM_N; n++) s[n] = n ? s[n - 1] : 0;     // (never: the board runs LEAD ahead)
-        // a byte the console misread is put right: 32 table places sent
-        // again, and a register and names in each list (as Dig Dug)
-        arc_heal_tables(&heal, &screen, 32);
-        const size_t len = arc_heal_list(&heal, &screen, list, arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N)));
-        earom_step();
-        const uint32_t took = time_us_32() - t0;
-        if (took > slowest) slowest = took;
-        send(len);
+        const unsigned page = controls();
+        if (dips_frame(&dips, page, &fs, folder, scratch, &page_calls, NULL)) {
+            ad_run_to(arc_run_next(&run));
+            const int k = arc_run_picture(&run, arc_heal_busy(&heal, &screen));
+            if (k >= 0) adcv_show(shown = k, &screen);
+            int n = ad_samples(s, ARC_PCM_N);
+            for (; n < ARC_PCM_N; n++) s[n] = n ? s[n - 1] : 0;     // (never: the board runs LEAD ahead)
+            // a byte the console misread is put right: 32 table places sent
+            // again, and a register and names in each list (as Dig Dug)
+            arc_heal_tables(&heal, &screen, 32);
+            const size_t len = arc_heal_list(&heal, &screen, list, arc_screen_pcm_list(&screen, list, arc_dac_samples(&dac, s, ARC_PCM_N)));
+            earom_step();
+            const uint32_t took = time_us_32() - t0;
+            if (took > slowest) slowest = took;
+            send(len);
+        }
         if (time_us_32() - t_note >= 1000000) {
             uint32_t unsel, early, unhdr;                 // s: looked like a select, h: like the header
             cvf_bus_counts(&unsel, &early, &unhdr);

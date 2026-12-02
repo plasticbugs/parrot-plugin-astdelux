@@ -20,6 +20,7 @@ set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUIL
 add_executable(asteroids_deluxe src/main.c src/adboard.c src/adcv.c
     lib/pokey/pokey.c lib/avgdvg/avgdvg.c lib/avgdvg/vgdraw.c
     lib/arcade/arclist.c lib/arcade/arcdac.c lib/arcade/arcscreen.c lib/arcade/arcroms.c
+    lib/dips/dips.c lib/dips/dipscard.c
     ${PARROTCART_SDK}/sdk/swzip.c)
 # lists with samples, back to back (lib/arcade/README.md)
 parrotcart_frames(asteroids_deluxe BACK_TO_BACK)
@@ -43,6 +44,6 @@ cvcart_features(asteroids_deluxe PADS CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(asteroids_deluxe ID parrotcart.astdelux NAME "Asteroids Deluxe" VERSION 0.1.5 BY "Parrot Cart"
+cvcart_plugin(asteroids_deluxe ID parrotcart.astdelux NAME "Asteroids Deluxe" VERSION 0.1.6 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE ASTDELUX.CVP
-              NEEDS /ARCADE/astdelux.zip CLOCK 200)
+              NEEDS /ARCADE/astdelux.zip USES dips CLOCK 200)

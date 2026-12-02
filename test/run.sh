@@ -246,7 +246,7 @@ b2b_fails() {
 # astdelux.zip (rev 3), which never goes in the repo: AD_ZIP=PATH/astdelux.zip
 # test/run.sh puts it on a card image for the runs that play the game, and
 # deletes the image after. Without AD_ZIP those runs are skipped.
-ad="--src ../lib/pokey/pokey.c --src ../lib/avgdvg/avgdvg.c --src ../lib/avgdvg/vgdraw.c --src ../lib/arcade/arc*.c --define AVGDVG_MAXVECT=1200"
+ad="--src ../lib/pokey/pokey.c --src ../lib/avgdvg/avgdvg.c --src ../lib/avgdvg/vgdraw.c --src ../lib/arcade/arc*.c --src ../lib/dips/dips.c --src ../lib/dips/dipscard.c --define AVGDVG_MAXVECT=1200"
 # ad_card NAME [ZIP]: a FAT32 card with /ASTDELUX, and the zip in it if given
 ad_card() (
     tree=$out/tree-ad
@@ -373,6 +373,85 @@ if wanted astdelux-need; then
         set +f
         ad_earom need "" /MAME/roms/astdelux.nv || status=1
         rm -f "$out/card-need.cdr"
+    fi
+fi
+# With AD_ZIP: the settings page (keypad 3, lib/dips). The game reads its
+# switches as it runs (DIPS_LIVE): a change goes into the board, which
+# carries on, with no restart. The ships left are counted under player 1's
+# score (ad_ships): 2 for MAME's Lives 2-4, 5 for 5-7.
+#   astdelux-dips       the page opened in the attract mode, Lives set to
+#                       5-7, closed with 3: astdelux.dip made next to the
+#                       set (16 bytes), fsck is clean, and the next game has
+#                       5 ships
+#   astdelux-dips-kept  the same card again, the page left shut: 5 ships
+#   astdelux-dips-none  a card whose page is never opened: no file, 2 ships
+#   astdelux-dips-menu  the file as firmware 1.14's menu makes it (16
+#                       zeros): the page opens at MAME's defaults (the same
+#                       page as with no file), the language set to German,
+#                       closed with fire: written into it, and the attract
+#                       mode in German at once
+ad_ships() {        # the ships left under player 1's score, in a snapshot
+    python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import png256
+w, h, rows = png256.read(sys.argv[2])
+row = [rows[14][x] != (0, 0, 0) for x in range(24, 128)]
+print(sum(1 for i, on in enumerate(row) if on and (i == 0 or not row[i - 1])))' "$kit/tools" "$1"
+}
+ad_dip() {          # ad_dip CARD: astdelux.dip's size and bytes in /ARCADE ("none": not there)
+    mnt=$out/mnt-ad-dips; mkdir -p "$mnt"
+    hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mnt" "$1"
+    if [ -e "$mnt/ARCADE/astdelux.dip" ]; then echo "$(wc -c < "$mnt/ARCADE/astdelux.dip" | tr -d ' ') $(od -An -tx1 "$mnt/ARCADE/astdelux.dip" | tr -d ' \n')"
+    else echo none; fi
+    detach "$mnt"
+}
+want_dip() {        # want_dip CARD WHAT BYTES
+    got=$(ad_dip "$1")
+    if [ "$got" = "$3" ]; then echo "  macOS: astdelux.dip $2: $got"; else echo "  FAIL: astdelux.dip is $got, not $3 ($2)"; status=1; fi
+}
+want_ships() {      # want_ships RUN SNAP N
+    got=$(ad_ships "$out/$1/$2.png")
+    if [ "$got" = "$3" ]; then echo "  the game: $3 ships ($2.png)"; else echo "  FAIL: $got ships in $out/$1/$2.png, not $3"; status=1; fi
+}
+if wanted astdelux-dips; then
+    if [ -z "$AD_ZIP" ]; then echo "astdelux-dips: (skipped: AD_ZIP is MAME's astdelux.zip)"
+    else
+        for t in dips menu; do
+            tree=$out/tree-ad-$t
+            rm -rf "$tree"; mkdir -p "$tree/ARCADE" "$tree/PLUGINS/ARCADE"
+            cp "$AD_ZIP" "$tree/ARCADE/astdelux.zip"
+        done
+        head -c 16 /dev/zero > "$out/tree-ad-menu/ARCADE/astdelux.dip"
+        "$kit/tools/mkcard.sh" "$out/tree-ad-dips" "$out/card-ad-dips.cdr" fat32 mbr >/dev/null
+        cp "$out/card-ad-dips.cdr" "$out/card-ad-nodips.cdr"
+        "$kit/tools/mkcard.sh" "$out/tree-ad-menu" "$out/card-ad-menu.cdr" fat32 mbr >/dev/null
+        rm -rf "$out/tree-ad-dips" "$out/tree-ad-menu"
+        five="16 4449505301020cfd0000000000000078"      # DIPS, 1, 2 ports, DSW1 0c (Lives 5-7), DSW2 fd, the check
+        german="16 44495053010201fd0000000000000075"    # DSW1 01 (German)
+        set -f
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-ad-dips.cdr PC_NEED0=/ARCADE/astdelux.zip PC_END=9000 PC_SCRIPT="2000:key=3 2100:key= 2500:snap=page 2600:joy=down 2700:joy= 2800:joy=right 2900:joy= 3000:joy=right 3100:joy= 3200:joy=right 3300:joy= 3500:snap=changed 3600:key=3 3700:key= 4000:snap=back 6000:key=* 6150:key= 6500:key=1 6650:key= 8000:snap=ships" \
+            run astdelux-dips "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L'
+        want_dip "$out/card-ad-dips.cdr" "has Lives 5-7" "$five"
+        card_fsck ad-dips "MS-DOS FAT32"
+        want_ships astdelux-dips ships 5
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-ad-dips.cdr PC_NEED0=/ARCADE/astdelux.zip PC_END=6000 PC_SCRIPT="2000:key=* 2150:key= 2500:key=1 2650:key= 4500:snap=ships" \
+            run astdelux-dips-kept "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L'
+        want_ships astdelux-dips-kept ships 5
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-ad-nodips.cdr PC_NEED0=/ARCADE/astdelux.zip PC_END=6000 PC_SCRIPT="2000:key=* 2150:key= 2500:key=1 2650:key= 4500:snap=ships" \
+            run astdelux-dips-none "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L'
+        want_ships astdelux-dips-none ships 2
+        want_dip "$out/card-ad-nodips.cdr" "not made" none
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-ad-menu.cdr PC_NEED0=/ARCADE/astdelux.zip PC_END=6000 PC_SCRIPT="2000:key=3 2100:key= 2500:snap=page 2600:joy=right 2700:joy= 3000:snap=changed 3100:joy=fire 3200:joy= 5800:snap=back" \
+            run astdelux-dips-menu "$kit/src" $ad 'note "ASTDELUX [0-9]+/s 0L'
+        set +f
+        want_dip "$out/card-ad-menu.cdr" "the menu's, now German" "$german"
+        card_fsck ad-menu "MS-DOS FAT32"
+        if python3 -I "$kit/tools/png256.py" same "$out/astdelux-dips/page.png" "$out/astdelux-dips-menu/page.png" >/dev/null 2>&1
+        then echo "  astdelux-dips-menu: the menu's file opens the page at MAME's defaults, as no file does"
+        else echo "  FAIL: astdelux-dips-menu/page.png isn't astdelux-dips/page.png"; status=1; fi
+        rm -f "$out/card-ad-dips.cdr" "$out/card-ad-nodips.cdr" "$out/card-ad-menu.cdr"
     fi
 fi
 # ---- the examples ----

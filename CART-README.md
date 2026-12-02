@@ -10,6 +10,7 @@ Atari's Asteroids Deluxe (1980) on the ColecoVision. It runs the arcade game's o
 - Stick down, or 0 on the keypad: shield
 - \* or #: coin
 - 1 or 2: start a game for one or two players
+- 3 (or a USB pad's Home button): the game's settings, its DIP switches. The stick picks one and changes it, fire or 3 goes back, and 0 puts back the factory's settings. A change takes as the game runs, with no restart: the language at once, the lives and the bonus from the next game.
 - RESET, or both fire buttons and \* held for 2 seconds: back to the cart's menu
 
 Two players take turns, as on the arcade machine.
@@ -20,7 +21,7 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 
 - MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). It can go anywhere on the card, as `astdelux.zip` or as its loose files. The cart looks for `/ARCADE/astdelux.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. If any are missing, the plugin says which. Cart firmware older than 1.11 looks only in `/ARCADE` and `/ASTDELUX`.
 - The high scores are kept in `astdelux.nv` next to the set. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two. Older versions kept them in `/ASTDELUX/EAROM`. To keep those scores, copy that file next to the set as `astdelux.nv`.
-- The DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
+- The settings are kept in `astdelux.dip` next to the set, made the first time you change one. Until then the DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
 
 ## Next to the arcade
 

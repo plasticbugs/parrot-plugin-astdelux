@@ -16,6 +16,10 @@
 //          [-earom FILE]       the EAROM's 64 bytes at power on
 //          [-stats]            what the picture has: lines, dots, brightness
 //          [-speed]            time the run
+//          [-dsw A B]          the DIP switches, DSW1 and DSW2 in hex as MAME's
+//                              ports read them (MAME's defaults: 00 fd);
+//                              adcompare.sh gives MAME the same through a
+//                              cfg file
 //
 // The ROMs are read from the zip with unzip, never kept.
 #include <stdio.h>
@@ -161,6 +165,10 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "-earom") && i + 1 < argc) earom_path = argv[++i];
         else if (!strcmp(argv[i], "-speed")) speed = 1;
         else if (!strcmp(argv[i], "-stats")) stats = 1;
+        else if (!strcmp(argv[i], "-dsw") && i + 2 < argc) {
+            ad_dsw1 = (uint8_t)strtoul(argv[++i], NULL, 16);
+            ad_dsw2 = (uint8_t)strtoul(argv[++i], NULL, 16);
+        }
         else { fprintf(stderr, "adhost: what is %s?\n", argv[i]); return 2; }
     }
     if (!zip) { fprintf(stderr, "usage: adhost -roms astdelux.zip [options] (see adhost.c)\n"); return 2; }
