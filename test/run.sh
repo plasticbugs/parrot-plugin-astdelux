@@ -68,7 +68,7 @@ fi
 # one list into the next, instead of failing lists longer than a frame.
 run() {
     run_one "$@"
-    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG
+    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
 }
 run_one() {
     name=$1; dir=$2; shift 2
@@ -87,12 +87,12 @@ run_one() {
     set +f; IFS=' 	'"$nl"
     if [ $built = 0 ]; then
         echo "  the Mac build FAILED:"; sed 's/^/    /' "$o/build.log" | head -20; status=1
-        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG; return 0
+        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3; return 0
     fi
     if grep -v '^ld: warning' "$o/build.log" | grep -q 'warning:'; then echo "  FAIL: warnings:"; grep 'warning:' "$o/build.log" | sed 's/^/    /' | head; status=1; fi
     PC_OUT=$o "$o/run" || status=1
     # (sh keeps a function's VAR=value prefixes set after it: not into the next run)
-    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG
+    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_BACK_TO_BACK PC_B2B_T PC_B2B_PSG PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
     for want in "$@"; do
         grep -Eq -- "$want" "$o/log.txt" || { echo "  FAIL: nothing in $o/log.txt matches: $want"; status=1; }
     done
@@ -256,19 +256,22 @@ ad_card() (
     "$kit/tools/mkcard.sh" "$tree" "$out/card-$1.cdr" fat32 mbr >/dev/null
     rm -rf "$tree"
 )
-# ad_earom NAME [scores]: the EAROM file the plugin keeps, as the Mac sees
-# it: 64 bytes, and with scores, not all zeros (MAME's start)
+# ad_earom NAME [scores] [PATH]: the EAROM file the plugin keeps next to
+# the set (PATH, /ASTDELUX/astdelux.nv if not given), as the Mac sees it:
+# 64 bytes, and with scores, not all zeros (MAME's start)
 ad_earom() (
     fsck_card "$1" "MS-DOS FAT32" quiet || exit 1
+    save=${3:-/ASTDELUX/astdelux.nv}
     mnt=$out/mnt-$1
     mkdir -p "$mnt"
     hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mnt" "$out/card-$1.cdr"
-    size=$(wc -c < "$mnt/ASTDELUX/EAROM" 2>/dev/null | tr -d ' ')
-    set=$(python3 -I -c 'import sys; print(sum(b != 0 for b in open(sys.argv[1], "rb").read()))' "$mnt/ASTDELUX/EAROM" 2>/dev/null)
+    beside=$(cd "$mnt${save%/*}" 2>/dev/null && ls | tr '\n' ' ')
+    size=$(wc -c < "$mnt$save" 2>/dev/null | tr -d ' ')
+    set=$(python3 -I -c 'import sys; print(sum(b != 0 for b in open(sys.argv[1], "rb").read()))' "$mnt$save" 2>/dev/null)
     detach "$mnt"
-    if [ "$size" != 64 ]; then echo "  FAIL: /ASTDELUX/EAROM on the Mac: ${size:-not there}"; exit 1; fi
-    if [ -n "$2" ] && [ "${set:-0}" = 0 ]; then echo "  FAIL: /ASTDELUX/EAROM is all zeros: no scores kept"; exit 1; fi
-    echo "  macOS: fsck clean, /ASTDELUX/EAROM is 64 bytes, $set of them set"
+    if [ "$size" != 64 ]; then echo "  FAIL: $save on the Mac: ${size:-not there} (its folder: $beside)"; exit 1; fi
+    if [ -n "$2" ] && [ "${set:-0}" = 0 ]; then echo "  FAIL: $save is all zeros: no scores kept"; exit 1; fi
+    echo "  macOS: fsck clean, $save is 64 bytes, $set of them set (its folder: $beside)"
 )
 if wanted astdelux-nocard; then
     # set -f: the --src pattern goes to build.sh as it is
@@ -334,6 +337,42 @@ if wanted astdelux-earom; then
         set +f
         ad_earom earom scores || status=1
         rm -f "$out/card-earom.cdr"
+    fi
+fi
+# The set the menu found (firmware 1.11, PC_NEED0) when it isn't Asteroids
+# Deluxe's: the screen says which files are missing, and the menu is told
+# it was the wrong one (cvsd_need_bad), so it asks for another next time
+if wanted astdelux-wrong; then
+    tree=$out/tree-ad-wrong
+    rm -rf "$tree"; mkdir -p "$tree/MAME"
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("readme.txt", "not a ROM")' "$tree/MAME/astdelux.zip"
+    "$kit/tools/mkcard.sh" "$tree" "$out/card-wrong.cdr" fat32 mbr >/dev/null
+    set -f
+    # shellcheck disable=SC2086
+    PC_CARD=$out/card-wrong.cdr PC_NEED0=/MAME/astdelux.zip PC_END=2000 run astdelux-wrong "$kit/src" $ad \
+        'note "ASTDELUX 7 missing 036430-02.d1"' 'cvsd_need_bad\(0\): /MAME/astdelux.zip'
+    set +f
+    rm -f "$out/card-wrong.cdr"
+fi
+# With ASTDELUX_ZIP=astdelux.zip (the user's own set; AD_ZIP does too): the
+# set where the menu found it, in a folder of the user's own, and the
+# EAROM made next to it
+if wanted astdelux-need; then
+    need_zip=${ASTDELUX_ZIP:-$AD_ZIP}
+    if [ -z "$need_zip" ]; then echo "astdelux-need: (skipped: ASTDELUX_ZIP is MAME's astdelux.zip)"
+    else
+        tree=$out/tree-ad-need
+        rm -rf "$tree"; mkdir -p "$tree/MAME/roms"
+        cp "$need_zip" "$tree/MAME/roms/astdelux.zip"
+        "$kit/tools/mkcard.sh" "$tree" "$out/card-need.cdr" fat32 mbr >/dev/null
+        rm -rf "$tree"
+        set -f
+        # shellcheck disable=SC2086
+        PC_CARD=$out/card-need.cdr PC_NEED0=/MAME/roms/astdelux.zip PC_END=4000 \
+            run astdelux-need "$kit/src" $ad 'note "ASTDELUX [0-9]+/s'
+        set +f
+        ad_earom need "" /MAME/roms/astdelux.nv || status=1
+        rm -f "$out/card-need.cdr"
     fi
 fi
 # ---- the examples ----

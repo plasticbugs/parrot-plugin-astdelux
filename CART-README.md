@@ -18,8 +18,8 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 
 ## What it needs
 
-- MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). Put it in `/ASTDELUX` on the card, as it is. The ROM files can also go in `/ASTDELUX` unzipped. If any are missing, the plugin says which.
-- The high scores are kept in `/ASTDELUX/EAROM`. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two.
+- MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). It can go anywhere on the card, as `astdelux.zip` or as its loose files. The cart looks for `/ARCADE/astdelux.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. If any are missing, the plugin says which. Cart firmware older than 1.11 looks only in `/ARCADE` and `/ASTDELUX`.
+- The high scores are kept in `astdelux.nv` next to the set. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two. Older versions kept them in `/ASTDELUX/EAROM`. To keep those scores, copy that file next to the set as `astdelux.nv`.
 - The DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
 
 ## Next to the arcade

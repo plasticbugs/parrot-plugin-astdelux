@@ -18,8 +18,8 @@ A USB game pad works too: the d-pad or left stick turns, thrusts (up) and shield
 
 ## What it needs
 
-- MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). Put it in `/ASTDELUX` on the card, as it is. The ROM files can also go in `/ASTDELUX` unzipped. If any are missing, the plugin says which.
-- The high scores are kept in `/ASTDELUX/EAROM`. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two.
+- MAME's `astdelux.zip` (Asteroids Deluxe, rev 3). It can go anywhere on the card, as `astdelux.zip` or as its loose files. The cart looks for `/ARCADE/astdelux.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. If any are missing, the plugin says which. Cart firmware older than 1.11 looks only in `/ARCADE` and `/ASTDELUX`.
+- The high scores are kept in `astdelux.nv` next to the set. It's the same file as MAME's `nvram/astdelux/earom`, so you can copy it between the two. Older versions kept them in `/ASTDELUX/EAROM`. To keep those scores, copy that file next to the set as `astdelux.nv`.
 - The DIP switches are MAME's defaults: English, lives 2-4, 1 coin 1 credit, easy, a bonus ship at 10000.
 
 ## Next to the arcade
@@ -58,6 +58,7 @@ The plugin runs at 200 MHz (`CLOCK 200`).
 
 - `test/run.sh astdelux-nocard astdelux-noroms` runs it on the kit's model of the console, and in MAME with the real kernel if MAME has the ColecoVision BIOS.
 - `AD_ZIP=PATH/astdelux.zip test/run.sh astdelux astdelux-usb astdelux-earom` plays the game on the model too, from a card image with the zip on it, and checks that the high scores are kept on the card and read back. The image is deleted after.
+- `ASTDELUX_ZIP=PATH/astdelux.zip test/run.sh astdelux-need astdelux-wrong` reads the set where the menu found it, in a folder of its own, with the high scores made next to it, and gives the plugin a zip that isn't Asteroids Deluxe's set. `astdelux-wrong` needs no ROMs.
 - `test/ad/adcompare.sh PATH/astdelux.zip 3000` checks the board against MAME 0.288's astdelux, headless: every instruction, the RAM, the writes to the sound chips and the vector generator with their times, the sound and the pictures.
 - `tools/loudness.sh src 30 "$(cat test/ad/loud.script)"`, with the `--src` and `--define` options in `test/run.sh`'s `ad=` and `PC_CARD` set to a card image with the zip, measures how loud it is next to a cartridge.
 - `test/bench.c` is the work of each list for `tools/armcount`, to count it on a model of the cart's processor:

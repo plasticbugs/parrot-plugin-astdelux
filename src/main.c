@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Parrot Cart
 //
 // Asteroids Deluxe: Atari's Asteroids Deluxe (1980, rev 3) on the
-// ColecoVision, from the user's own MAME set on the card.
+// ColecoVision, from the user's own MAME set on the card (astdelux.zip:
+// NEEDS /ARCADE/astdelux.zip, wherever the menu found it, or under an
+// older menu /ARCADE, then /ASTDELUX and /ASTDELUX.ZIP).
 //
 // The board (adboard.c) is MAME 0.288's astdelux on the kit's libs. Each
 // TV list runs it for the list's time (lib/arcade's loop), takes the
 // list's 100 samples of its POKEY and discrete sound for the three-tone
 // DAC, and sends the newest whole vector picture (adcv.c) as a Graphics II
 // bitmap, the bytes that changed between the samples. The EAROM (high
-// scores) is kept on the card as MAME keeps it, /ASTDELUX/EAROM.
+// scores) is kept on the card as MAME keeps it, astdelux.nv next to the set.
 //
 // The note: "ASTDELUX 54/s 0L 9.1ms s0 h1": pictures sent a second, lists
 // the console ran again since the start, the slowest list in the last
@@ -111,26 +113,35 @@ static void __attribute__((noreturn)) stop(const char *l1, const char *l2, const
     for (;;) send(arc_screen_plain_list(&screen, list, psg, np));
 }
 
-// ---- the EAROM: /ASTDELUX/EAROM, 64 bytes, as MAME's nvram/astdelux/earom ---------------
+// ---- the EAROM: astdelux.nv next to the set, 64 bytes, as MAME's nvram/astdelux/earom ----
 static bool earom_ok;                   // the file is open for writing
 static uint8_t earom_saved[64];
 static uint32_t earom_writes_seen, earom_quiet;
 
-static int make_folder(const char *name) {
-    uint16_t n16[16];
-    int n = 0;
-    for (; name[n] && n < 16; n++) n16[n] = (uint8_t)name[n];
-    fs_file_t dir;
-    bool made;
-    return fs_mkdir(&fs, "/", n16, n, &dir, &made);
+// The set's folder: the folder of the file the menu found, or under an
+// older menu the first of arc_roms_need's places that's there (the
+// default path's folder, HOME, or the top folder for /ASTDELUX.ZIP)
+static const char *set_folder(void) {
+    static char folder[FS_LNAME];
+    fs_file_t f;
+    const char *path = cvsd_need(0, NULL);
+    if (!path)
+        path = fs_find(&fs, CVPLUGIN_NEED0, &f) == FS_OK && !f.is_dir ? CVPLUGIN_NEED0
+               : fs_find(&fs, HOME, &f) == FS_OK && f.is_dir          ? HOME "/"
+                                                                       : "/";
+    const char *slash = strrchr(path, '/');
+    size_t len = slash ? (size_t)(slash - path) : 0;
+    if (len >= sizeof folder) len = 0;
+    memcpy(folder, path, len);
+    folder[len] = 0;
+    return len ? folder : "/";
 }
 static void earom_start(void) {
-    static const uint16_t name[5] = {'E', 'A', 'R', 'O', 'M'};
+    static const uint16_t name[11] = {'a', 's', 't', 'd', 'e', 'l', 'u', 'x', '.', 'n', 'v'};
     fs_file_t f;
     bool made;
     fs_set_writer(&fs, cvsd_write);
-    if (make_folder(&HOME[1]) != FS_OK) return;
-    if (fs_create(&fs, HOME, name, 5, 64, &f, &made) != FS_OK || fs_open(&fs, &f) != FS_OK) return;
+    if (fs_create(&fs, set_folder(), name, 11, 64, &f, &made) != FS_OK || fs_open(&fs, &f) != FS_OK) return;
     tick();
     if (made) {
         memset(scratch, 0, 512);                        // a new file: MAME's start, all zeros
@@ -206,13 +217,15 @@ int main(void) {
     arc_screen_init(&screen);
     arc_dac_init(&dac);
     page();
-    text(2, 5, "LOADING " HOME, 15);
+    text(2, 5, "LOADING THE ROMS", 15);
 
     // the card and the ROMs
     if (!cvsd_card_in() || !cvsd_init() || fs_mount(&fs, cvsd_read) != FS_OK)
-        stop("NO CARD", "PUT ASTDELUX.ZIP (REV 3)", "IN /ASTDELUX ON THE CARD", "", "ASTDELUX: no card");
+        stop("NO CARD", "PUT MAME'S ASTDELUX.ZIP", "IN /ARCADE ON THE CARD", "", "ASTDELUX: no card");
     tick();
-    const uint32_t found = arc_roms_load(&fs, HOME, HOME ".ZIP", roms, NROMS, scratch, sizeof scratch, tick);
+    bool menu;
+    const uint32_t found =
+        arc_roms_need(&fs, 0, CVPLUGIN_NEED0, HOME, HOME ".ZIP", roms, NROMS, scratch, sizeof scratch, tick, &menu);
     if (found != ARC_ROMS_ALL(NROMS)) {
         const char *first;
         const int missing = arc_roms_missing(roms, NROMS, found, &first);
@@ -222,7 +235,11 @@ int main(void) {
         for (char *p = l4; *p; p++)
             if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32);
         snprintf(note, sizeof note, "ASTDELUX %d missing %s", missing, first);   // (32 characters at most)
-        stop(l1, "PUT ASTDELUX.ZIP (REV 3)", "IN /ASTDELUX ON THE CARD", l4, note);
+        if (menu) {                     // the set the menu gave: it asks for another next time
+            cvsd_need_bad(0);
+            stop(l1, "THAT ISN'T THE ASTDELUX SET", "PICK IT AGAIN NEXT TIME", l4, note);
+        }
+        stop(l1, "PUT MAME'S ASTDELUX.ZIP", "IN /ARCADE ON THE CARD", l4, note);
     }
     earom_start();
     cvf_on_exit(earom_save);
