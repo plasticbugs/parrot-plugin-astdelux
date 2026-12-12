@@ -44,6 +44,6 @@ cvcart_features(asteroids_deluxe PADS CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(asteroids_deluxe ID parrotcart.astdelux NAME "Asteroids Deluxe" VERSION 0.1.6 BY "Parrot Cart"
+cvcart_plugin(asteroids_deluxe ID parrotcart.astdelux NAME "Asteroids Deluxe" VERSION 0.1.7 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE ASTDELUX.CVP
               NEEDS /ARCADE/astdelux.zip USES dips CLOCK 200)
