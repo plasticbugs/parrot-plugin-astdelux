@@ -1,6 +1,8 @@
-Changes since 0.1.5:
+Changes since 0.1.6:
 
-- Press 3 on the keypad, or Home on a USB pad, to open the game's settings: the language, lives, difficulty, the bonus ship and the price of a game. They're the DIP switches of the arcade machine. The game takes a change as it runs. A new language shows at once, and new lives and bonus settings count from the next game.
-- The settings are saved in `astdelux.dip` next to your MAME set.
+- The Switch 2 Pro Controller works, plugged in with a cable.
+- New USB pads work as soon as the cart's firmware knows them (firmware 1.17 and later), without a new version of this plugin.
+- When the cart's light is turned off in the menu (firmware 1.18), it stays off while you play.
+- ROM sets stored on the card in more than 1,024 pieces open now.
 
-Source: https://github.com/plasticbugs/parrot-plugin-astdelux/tree/v0.1.6
+Source: https://github.com/plasticbugs/parrot-plugin-astdelux/tree/v0.1.7
